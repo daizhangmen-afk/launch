@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>午饭吃啥 · 楼下27店抽签</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #f7f3e9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px;
+    }
+    .container {
+      max-width: 440px; width: 100%; background: white; border-radius: 28px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.08); padding: 24px 20px 30px; text-align: center;
+      position: relative;
+    }
+    h1 { font-size: 26px; color: #c44f4f; margin-bottom: 4px; }
+    .sub { color: #888; font-size: 14px; margin-bottom: 20px; }
+    button {
+      background: #c44f4f; border: none; color: white; font-size: 18px; font-weight: 600;
+      padding: 12px 24px; border-radius: 60px; width: 100%; cursor: pointer; transition: background 0.2s;
+      margin-bottom: 12px; box-shadow: 0 6px 14px rgba(196,79,79,0.3);
+    }
+    button:active { background: #a83d3d; }
+    .outline-btn {
+      background: transparent; color: #c44f4f; border: 2px solid #c44f4f;
+      box-shadow: none; font-size: 16px;
+    }
+    .outline-btn:active { background: #fdf0ed; }
+    .result-list { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+    .card {
+      background: #fefaf5; border: 1px solid #f0e3d3; border-radius: 20px; text-align: left;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.02); overflow: hidden;
+    }
+    .shop-header {
+      display: flex; align-items: center; justify-content: space-between; padding: 16px;
+      cursor: pointer; user-select: none; transition: background 0.2s;
+    }
+    .shop-header:active { background: #faf2e8; }
+    .shop-name { font-size: 20px; font-weight: 700; color: #5e3e2b; }
+    .arrow { font-size: 18px; color: #b2967e; transition: transform 0.3s; }
+    .card.expanded .arrow { transform: rotate(180deg); }
+    .menu-panel { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+    .card.expanded .menu-panel { max-height: 600px; overflow-y: auto; }
+    .menu-list { list-style: none; padding: 0 16px 16px 16px; color: #6b5a4b; font-size: 14px; line-height: 1.7; }
+    .menu-list li::before { content: "🍱 "; }
+    .empty { color: #aaa; font-size: 15px; padding: 20px 0; }
+    .footer-note { margin-top: 20px; color: #bbb; font-size: 12px; }
+
+    /* 全部列表弹出层 */
+    .overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5); z-index: 999;
+      display: flex; justify-content: center; align-items: center;
+      visibility: hidden; opacity: 0; transition: visibility 0.2s, opacity 0.2s;
+    }
+    .overlay.show { visibility: visible; opacity: 1; }
+    .overlay-content {
+      background: white; width: 90%; max-width: 440px; max-height: 80vh;
+      border-radius: 24px; padding: 20px 16px; overflow-y: auto;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .overlay-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    .overlay-header h2 { font-size: 22px; color: #5e3e2b; }
+    .close-btn {
+      background: #f0e3d3; border: none; color: #5e3e2b;
+      font-size: 16px; font-weight: 600; padding: 6px 16px; border-radius: 30px; cursor: pointer;
+    }
+    .all-shop-item {
+      border-bottom: 1px solid #f0e3d3; padding: 12px 0;
+    }
+    .all-shop-item:last-child { border-bottom: none; }
+    .all-shop-name {
+      font-size: 17px; font-weight: 600; color: #5e3e2b;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .all-shop-name .small-arrow { font-size: 14px; color: #b2967e; transition: transform 0.2s; }
+    .all-shop-item.expanded .small-arrow { transform: rotate(180deg); }
+    .all-menu-panel { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+    .all-shop-item.expanded .all-menu-panel { max-height: 400px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍚 午饭吃啥</h1>
+    <div class="sub">楼下27店 · 随机3选1</div>
+    <button id="randomBtn">🎲 今天吃啥？</button>
+    <button id="allListBtn" class="outline-btn">📋 全部列表</button>
+    <div id="resultContainer" class="result-list">
+      <div class="empty">点一下按钮，看看今天翻谁的牌</div>
+    </div>
+    <div class="footer-note">点击店名查看详细菜单</div>
+  </div>
+
+  <!-- 全部列表弹出层 -->
+  <div id="overlay" class="overlay">
+    <div class="overlay-content">
+      <div class="overlay-header">
+        <h2>全部27家店</h2>
+        <button class="close-btn" id="closeOverlayBtn">关闭</button>
+      </div>
+      <div id="allShopList"></div>
+    </div>
+  </div>
+
+  <script>
+    // ========== 27家店数据（含梯队和权重） ==========
+    const tier1 = [
+      { name: "乡村基", weight: 5, menu: [
+        "白米饭 (¥3)","粗粮饭 (¥3)","咸肉菜饭 (¥5)","玉米排骨汤 (¥5)","银耳红枣汤 (¥5)",
+        "招牌功夫小炒肉 (¥16)","经典番茄炒蛋 (¥12)","香茄炒蛋 (¥10)","蒜香鸡丁 (¥16)","酸辣鸡杂 (¥16)",
+        "茭白炒肉丝 (¥16)","韭黄肉丝 (¥16)","超级咸蛋黄狮子头 (¥15)","葱烧大排 (¥12)","清蒸鲈鱼 (¥23)",
+        "肉饼蒸蛋 (¥12)","青豆粉蒸肉 (¥18)","乡村小炒鸡","白玉菇菜心 (¥10)","甜杆西兰苔 (¥12)",
+        "黑松露炒杂菌 (¥15)","青笋肉丝 (¥12)","麻婆豆腐 (¥12)","蜜枣南瓜 (¥6)","营养蒸蛋 (¥6)",
+        "白菜炖豆腐 (¥9)","卤兰花干 (¥3)","白灼甜杆西蓝苔"
+      ]},
+      { name: "阿丽朵云南小菜·鸡汤泡饭", weight: 5, menu: [
+        "竹荪山药鸡汤饭 (¥28)","傣味酸汤米线/面 (¥26)","酸菜肉末鸡汤面 (¥26)","黑松露牛肝菌焖饭 (¥35)","云南火腿土豆焖饭 (¥32)",
+        "野生菌鸡汤米线 (¥28)","干拌云吞 (¥26)","单人超值套餐 (¥42)","云南风味3-4人餐 (¥163)","版纳炒黄喉 (¥32)",
+        "版纳呛牛肉 (¥32)","大理油焖鸡 (¥33)","傣家酸汤鱼 (¥31)","酸菜烧牛腩 (¥35)","傣味肉末茄子 (¥23)",
+        "椒麻鸡 (¥18)","野菌烧豆腐 (¥26)","绿叶汤菜 (¥7)","娃娃菜 (¥4.5)","生菜 (¥4.5)","耙包菜 (¥6)","卤蛋 (¥3)"
+      ]},
+      { name: "肥佬哥老港吃饭公司", weight: 4, menu: [
+        "至尊车仔面 (¥39)","鲜虾云吞面 (¥29)","鲜虾云吞净 (¥29)","经典出前一丁 (¥22)","葱油拌生面 (¥19)",
+        "豉油皇鸡腿饭 (¥28)","招牌肥佬哥牛腩饭 (¥32)","鲜茄猪扒饭 (¥28)","滑蛋牛肉饭 (¥29)","滑蛋猪扒饭 (¥28)",
+        "滑蛋虾仁饭 (¥29)","咖喱猪扒饭 (¥29)","咖喱肥牛饭 (¥29)","黯然销魂饭 (¥38)","葱油鸡排双蛋饭 (¥32)",
+        "叮当卤肉饭 (¥29)","菠萝老爹虾仁炒饭 (¥38)","招牌生炸鸡腿 (¥22)","瑞士鸡翅 (¥16)","铁板黑椒牛肉串 (¥18)",
+        "鲍汁花菇扣鹅掌 (¥28)","街头牛杂 (¥29)","鲜甜入味手撕鸡 (¥29)","油淋生菜 (¥12)","蚝油芥兰 (¥18)",
+        "鲜灼菜心 (¥18)","炸云吞 (¥19)","泰味龙虾片 (¥12)","港式炸豆腐 (¥12)","街头臭豆腐 (¥12)",
+        "黄金炸薯条 (¥12)","鲜爆云吞 (¥19)","菠萝包 (¥9)","暴富漏奶华 (¥26)","经典西多士 (¥18)",
+        "奶酱多 (¥12)","奶油猪 (¥12)","猪扒包 (¥22)","芝士腿蛋包 (¥18)","瀑布土豆泥堡 (¥28)",
+        "港式冻柠茶 (¥18)","招牌丝袜奶茶 (¥16)","港式红豆冰 (¥16)","咸柠七 (¥16)","冻柠乐 (¥16)"
+      ]},
+      { name: "咖喱博士 Dr.CURRY咖喱饭", weight: 4, menu: [
+        "猪软骨咖喱饭 (¥63起)","芝芝牛牛熔岩蛋包饭 (¥80)","猪排咖喱蛋包饭 (¥65)","麻辣牛肉冬去春来饭 (¥42起)",
+        "秋葵月见牛丼饭 (¥45)","香酥鸡排咖喱一人食 (¥49起)","现炸猪排咖喱饭 (¥48)","炸猪排蛋包饭 (¥69)",
+        "鲜嫩多汁鸡肉咖喱饭 (¥40)","蔬菜咖喱饭 (¥55起)","1日蔬菜咖喱蛋包饭 (¥60)","现炸鸡块咖喱饭 (¥60)",
+        "芝士汉堡儿童餐 (¥49)","炸和牛肉饼咖喱饭 (¥50)","酥软牛肉咖喱饭 (¥38)","秋葵豆腐伴鸡块咖喱饭 (¥39)",
+        "唐扬鸡块拌饭 (¥48)","芝士肉多多香肠拼盘 (¥48)","鲜虾藕饼 (¥38起)","肉多多香肠拼盘 (¥42起)",
+        "真香牛肉可乐饼 (¥12)","广告里才有的牛肉饼 (¥16)","星星月亮香糯薯 (¥23起)","现煮花椒小毛豆 (¥15)",
+        "新鲜烫菠菜 (¥10)","口蘑 (¥25)","博士爆款小食拼盘 (¥48)","溏心蛋 (¥8)","双拼糯米小丸子 (¥12起)",
+        "无糖可口可乐 (¥8)","冰凤梨气泡水 (¥18)","冰红葡萄气泡水 (¥18起)","博士精选乌龙茶 (¥18)",
+        "桂花酒酿汤力水 (¥11起)","冰水蜜桃气泡水 (¥18起)","八种蔬菜罗宋汤 (¥24起)","荔枝玫瑰可尔必思 (¥18)",
+        "小金桔可尔必思 (¥18起)","可口可乐 (¥8)","冰凤梨气泡美式 (¥18起)"
+      ]},
+      { name: "故乡妈妈·汤饭·牛肉饭", weight: 4, menu: [
+        "辣肥牛嫩豆腐汤饭 (¥34)","延边酱椒牛肉饭 (¥32)","特色辣牛肉汤饭 (¥36)","韩式泡菜豆腐汤饭 (¥22)",
+        "延边特色冷面 (¥32起)","故乡鸡肉汤饭 (¥28.8)","浓汤骨肉温面 (¥38)","辣牛肉汤温面 (¥38)",
+        "特色辣焖牛肉饭 (¥32)","元气脊骨土豆汤饭 (¥36)","延边传统牛肉汤饭 (¥32)","低脂轻卡海带汤饭 (¥28)",
+        "延边参鸡汤饭 (¥48)","妈妈营养米饭 (¥3)","韩国芒果汁 (¥10)","农夫山泉 (¥3)"
+      ]}
+    ];
+
+    const tier2 = [
+      { name: "苏扬春·手作点心·淮扬菜", weight: 3, menu: [
+        "扬州炒饭 (¥41起)","冷面 (¥17起)","手拆蟹粉捞饭 (¥168起)","手拆蟹粉捞面 (¥98单人份)",
+        "雪菜肉丝拌面/汤面 (¥23起)","酱爆猪肝腰花面 (¥43)","焖肉面 (¥29)","虾仁鳝丝面 (¥68起)",
+        "非遗扬州炒饭 (¥41)","刀鱼鲜肉馄饨 (¥49)","生煎包10个 (¥45)","农家白菜黑毛猪蛋饺 (¥43)",
+        "鲜肉小笼包 (¥19)","鲜肉生煎包 (¥17)","鲜肉锅贴 (¥13)"
+      ]},
+      { name: "子固路拌粉", weight: 3, menu: [
+        "脆皮椒麻鸡排粉 (¥16.8)","宝岛阿嬷三杯鸡拌粉 (¥15.8起)","腊大肠木耳丝拌粉 (¥18.6)",
+        "绝杀老料头拌汤粉 (¥16.8)","火鸡菌菇拌粉 (¥14起)","牛肉拌粉 (¥19.9)","经典牛肉拌汤粉 (¥25)",
+        "美味双脆拌汤粉 (¥23.8)","火烧云辣辣鸡拌粉 (¥21.9)","川卤老四样拌粉 (¥22.8)","酱爆鱿鱼拌粉 (¥18)",
+        "咸蛋黄狮子头拌汤粉 (¥23)","肉酱拌粉 (¥17)","油鸡枞豆花拌汤粉 (¥21.8)","夫妻肺片拌粉 (¥22.8)",
+        "火爆辣辣鸡拌汤粉 (¥22)","土豆泥拌粉 (¥13)","卤味双拼拌粉 (¥24)","菌菇火鸡辣酱拌粉 (¥14起)",
+        "鸡蛋肉饼汤 (¥10)","台式三杯鸡 (¥15.8)","酸辣海带丝 (¥3)","火烧云土豆泥 (¥6)","空气春卷 (¥3.5起)",
+        "荷包炸蛋 (¥3)","生炸鸡架串 (¥8)","特价豆花 (¥11)","油条包麻糍 (¥9)","发小绿豆冰 (¥6)",
+        "薯泥酸香饺 (¥6)","白糖糕 (¥5)","凝脂玉露白糖糕 (¥8)","生椰龟苓爽 (¥9.9)","拉丝芝士棒 (¥7起)",
+        "薯香芝士热狗棒 (¥7起)","金丝祥云蒸云吞 (¥13)","阿婆土豆泥 (¥5)","雪碧 (¥5)","可乐 (¥5)","芬达 (¥5)"
+      ]},
+      { name: "西缇澳·澳门葡式冰室", weight: 3, menu: [
+        "招牌蟹粉鱼翅捞饭 (¥99)","澳门炭烧双鸭/咖喱牛腩饭 (小¥78/大¥98)","冬阴功海鲜妈阁面 (¥98)",
+        "澳门咖喱牛腩饭 (¥43)","猫山王榴莲披萨 (¥39)","香煎鸡扒滑蛋饭 (¥33)","黯然销魂饭 (¥39)",
+        "大力猪扒滑蛋饭 (¥36)","澳门咖喱牛腩牛杂饭 (¥43)","虾仁滑蛋饭 (¥39)","芝士番茄牛肉滑蛋饭 (¥39)",
+        "清汤牛腩汤河粉 (¥29)","冬阴功海鲜冬面 (¥39)","葱油鸡扒公仔面 (¥33)","澳门咖喱牛腩/牛杂捞粗 (¥43)",
+        "葱油猪扒公仔面 (¥36)","葡式烤仔鸡 (¥22)","传统黄油猪扒包 (¥29)","黑松露蛋黄酱薯扒包 (¥32)",
+        "熔岩爆浆漏奶华 (¥29)","特色炸虾饼 (¥18)","咖喱鱼蛋 (¥9)","官也街鸡蛋仔 (¥16)","混酱肠粉 (¥13)",
+        "西多士 (¥18)","小熊冰奶茶 (¥19)","青柠话梅菠萝冰 (¥22)","港式冻柠茶 (¥16)","冰室丝袜奶茶 (¥16起)"
+      ]},
+      { name: "和风铁板料理", weight: 1, menu: [
+        "培根香肠炒饭 (¥32)","香肠培根蛋炒饭 (¥32)","铁板香煎鱼柳 (¥32起)","香煎鲽鱼 (¥39起)",
+        "香脆鸡排 (¥39起)","莎朗牛排 (¥63起)","法式鹅肝 (¥26起)","芝士大虾 (¥48起)","蒜蓉生蚝 (¥29起)",
+        "铁板扇贝 (¥17起)","干叶豆腐 (¥18)","中华海藻 (¥9起)"
+      ]},
+      { name: "新吉小馆·新加坡融合菜", weight: 3, menu: [
+        "海南鸡套餐饭 (¥42)","牛肉炒粿条 (¥36)","泰式菠萝炒饭 (¥36)","星洲炒米粉 (¥36)",
+        "大头虾冬阴功海鲜汤粉 (¥42)","黑椒汁煎蛋猪扒饭 (¥38)","鸡油饭 (¥8)","浓汤鱼腐胜瓜煲 (¥42)",
+        "虫草花肉骨茶 (¥58)","招牌去骨海南鸡 (¥38起)","新加坡海南鸡 (¥38)","星洲烧鸡 (¥42)",
+        "黑椒爆香罗氏虾 (¥68)","荔枝炭烤猪颈肉 (¥58)","咖喱大头虾 (¥58起)","黄咖喱牛腩 (¥68)",
+        "九层塔炒八爪鱼 (¥58)","灵魂叁芭虾 (¥48起)","飞天通菜 (¥38起)","马拉盏炒西兰花 (¥32)",
+        "马来风光 (¥32)","泰式炸虾饼 (¥12起)","手打黄金虾饼 (¥28)","龙虾片 (¥0)","卤鸡爪 (¥6起)",
+        "泰式炸猪排 (¥26)","泰式柠檬凤爪 (¥13起)","香兰椰汁糕 (¥24)","斑斓咖椰多士 (¥23)","清甜布丁 (¥16)"
+      ]},
+      { name: "浪李白·川小馆·跷脚牛肉", weight: 3, menu: [
+        "跷脚牛肉全牛小锅 (¥69)","全牛大锅 (¥99)","牛汤面干 (¥15)","狂浪辣子鸡 (¥56)","成都老妈蹄花 (¥36)",
+        "火爆鲜吊龙 (¥59)","水煮牛肉 (¥59)","黑豆花肥肠鱼 (¥99)","蒜泥白肉 (¥39)","鲜牛肉 (¥29)",
+        "牛头肉 (¥29)","牛心 (¥29)","牛舌 (¥29)","牛杂 (¥29)","肥牛 (¥29)","黄喉 (¥35)","毛肚 (¥37)",
+        "牛筋 (¥35)","宫保鸡丁 (¥42)","峨眉烟笋腊肉 (¥49)","红油口水鸡 (¥39)","香辣鱿鱼须 (¥59)",
+        "鱼香肉丝 (¥39)","香干回锅肉 (¥42)","火爆双脆 (¥42)","四川咸烧白 (¥59)","五香甜烧白 (¥59)",
+        "麻婆豆腐 (¥29)","烧椒皮蛋 (¥18)","鸡丝凉面 (¥22)","辣卤土豆片 (¥6)","辣卤翅尖 (¥8)",
+        "冒鸭血 (¥12)","农家小拌肉 (¥19)","红糖糍粑 (¥18)","手工玫瑰冰粉 (¥12)","怡宝纯净水 (¥3)",
+        "峨眉雪 (¥7)","可乐 (¥5)","椰树牌椰汁 (¥7)","雪碧 (¥5)","雪花啤酒 (¥9)","芬达 (¥5)",
+        "百威啤酒 (¥11)","加多宝 (¥6)","小郎酒 (¥22)"
+      ]},
+      { name: "筱魔嘉日式厚切猪排饭", weight: 2, menu: [
+        "【TORO】厚切特上外脊猪排饭套餐 (¥95.04)","【纯瘦】厚切金棒里脊猪排饭套餐 (¥59.84)",
+        "【招牌】厚切炫风锁汁猪排饭套餐 (¥77.44)","黑金金棒里脊猪排饭套餐 (¥68.64)",
+        "黑金外脊TORO猪排饭套餐 (¥103.84)","黑金厚切猪排饭套餐 (¥86.24)","名古屋味噌猪排饭套餐 (¥59.84)",
+        "开运海鲜大满贯 (¥95.04)","终极厚切猪排套餐 (¥147.84)","日式盐葱酱猪排饭套餐 (¥42.24)",
+        "黑金咖喱猪排饭套餐 (¥51.04)","炸生蚝 (¥20.24)","炸大虾 (¥33.44)","奶油蟹肉可乐饼 (¥24.64)",
+        "日式温泉蛋 (¥4.4)","可生食鸡蛋 (¥4.4)","可乐 (¥8)","乌龙茶无糖 (¥10)"
+      ]},
+      { name: "椒锅锅·麻辣香锅", weight: 3, menu: [
+        "秘制小鸡单人香锅 (¥25)","招牌嫩牛肉单人香锅 (¥33)","浓香麻酱拌粉耗子香锅 (¥26.8)",
+        "爆香肥牛虾双人香锅 (¥73)","双人全家福香锅 (¥83)","爽嫩猪肝单人香锅 (¥28.8)"
+      ]},
+      { name: "超级泰泰式麻辣烫", weight: 3, menu: [
+        "超级泰泰式麻辣烫 (¥35)","鲜活南美大虾套餐 (¥33.8)","维C多多低卡素食套餐 (¥29.8)",
+        "肉食煮义-五福肉多多套餐","冬阴功汤底","八爪鱼","罗氏虾","自助冰淇淋","自助冰粉"
+      ]},
+      { name: "陳香貴·兰州牛肉面", weight: 2, menu: [
+        "新疆番茄炒蛋拌面 (¥19)","酱香牛肉时蔬拌面 (¥9.9起)","锅炒牛肉拌面 (¥30起)","鲜辣小炒皇牛肉拌面 (¥35)",
+        "番茄炒蛋拼双丝拌面 (¥24)","真香麻酱鸡丝拌面 (¥28)","麻酱鸡丝鲜蔬拌面 (¥28起)","西北牛肉凉皮 (¥28起)",
+        "牛肉炒刀削 (¥34)","火锅牛杂汤面 (¥32起)","爆款牛骨清汤煎蛋面 (¥11起)","阳光番茄牛肉面儿童版 (¥20起)",
+        "老坛酸菜肉丝面 (¥28起)","红烧牛肋排汤面 (¥48.4起)","牛肉臊子酸辣粉 (¥12.8起)","现烤牛肉夹馍 (¥15起)",
+        "西北经典烤馍 (¥5起)","鸡肉大串手抓饭 (¥33)","豆角丝爆炒肉丝拌饭 (¥22)","黄金脆皮牛肉锅贴 (¥9.9起)",
+        "肉蛋双飞 (¥9.9起)","红油拌带皮牛肉 (¥22起)","大片秘制卤牛腱子 (¥18起)","秘制香辣拌鸡架 (¥15起)",
+        "炝拌海带丝 (¥6起)","白灼生菜 (¥9)","胡麻油现拌黄瓜 (¥12起)","白灼秋葵 (¥9)","兰州泡菜 (¥9起)",
+        "大红袍茶叶蛋 (¥3起)","煎蛋 (¥3起)","鸡汁卤豆皮 (¥12起)","超香油辣椒 (¥0.5起)"
+      ]},
+      { name: "秦碗会·陕西biangbiang面", weight: 2, menu: [
+        "招牌biangbiang面 (¥28)","手工剥皮油泼面 (¥19.9)","红油凉皮 (¥19)","红油炸酱面 (¥25)",
+        "骨汤牛肉面 (¥36)","现熬羊杂汤面 (¥36.9)","现熬羊肉汤面 (¥36.9)","羊肉泡馍 (¥36.9)",
+        "现熬羊杂汤 (¥35.9)","现熬羊肉汤 (¥36.9)","酱牛肉 (¥35)","手撕烧鸡 (¥29.9)","拍黄瓜 (¥12)",
+        "菠菜面筋 (¥12)","山野灰灰菜 (¥12)","金牌肉夹馍 (¥16)","莲子红豆沙 (¥12.9)","南瓜银耳汤 (¥12.9)",
+        "桂花黄米糕 (¥10)","陕北小米发糕 (¥9.9)"
+      ]},
+      { name: "陕聚客·陕西手工面", weight: 2, menu: [
+        "招牌牛腩biangbiang面 (¥36)","老坛酸菜牛腱肉面 (¥35)","飞天猪手岐山臊子面 (¥29.9)",
+        "油泼香辣biangbiang面 (¥19.9)","番茄炒蛋biangbiang面 (¥22.9)","竹林老母鸡汤面 (¥30)",
+        "酱香大块牛肉面 (¥36)","铁锅焖面 (¥25)","陕北土豆粉 (¥22)","现熬羊肉泡馍 (¥36.9)",
+        "现烤肉夹馍 (¥15)","陕西手工凉皮 (¥19)","大片酱牛肉 (¥33)","椒香小酥肉 (¥19.9)","西北羊肉串 (¥8)",
+        "红柳烤羊肉大串 (¥15)","雪梨银耳羹 (¥13.9)","西部红糖凉糕 (¥25)","纯手工老酸奶 (¥9)","鸡汁豆皮 (¥8)"
+      ]},
+      { name: "寸屋拉面", weight: 2, menu: [
+        "招牌姬路浓郁 (¥45)","本味豚骨拉面 (¥35)","赤松茸清鸡汤拉面 (¥32起)","辣味姬路浓豚骨拉面 (¥38起)",
+        "蔬菜本味豚骨拉面 (¥37起)","鲜虾浓汤拉面 (¥46)","赤松茸清骨汤拉面 (¥28起)","和歌低温叉烧番茄拉面 (¥56)",
+        "浓郁豚骨葱山拉面 (¥63)","大满贯拉面 (¥46起)","东京拌面 (¥45起)","东京拌面柚子清爽版 (¥36)",
+        "征服肉山叉烧盖浇饭 (¥21起)","腊味叉烧炒饭 (¥29起)","米饭 (¥4起)","梅肉叉烧 (¥9)","圆叉烧 (¥9起)",
+        "寸屋多汁大煎饺 (¥12起)","炸饺子 (¥12)"
+      ]},
+      { name: "擂耕记新中式快餐", weight: 3, menu: [
+        "土匪猪肝干拌面 (¥30)","原切牛丼饭 (¥35)","糙米饭 (¥0起)","鲜炖排骨汤 (¥20)","辣椒炒肉拼皮蛋 (¥25)",
+        "虾仁炖蛋 (¥15)","纯手工肉圆 (¥3.5)","辣椒炒肉 (¥35)","咖喱牛肉 (¥35)","土匪猪肝 (¥35)",
+        "小炒肉拼擂椒皮蛋 (¥26.8)","双椒暴鸡 (¥26.8)","茄子肉糜拼擂椒皮蛋 (¥25)","时令蔬菜 (¥13)",
+        "白灼菜心 (¥10)","茄子擂豆角 (¥10.8)","百事可乐 (¥4)"
+      ]},
+      { name: "帕尼尼日记·热压三明治", weight: 1, menu: [
+        "芝士帕斯雀牛肉鸡蛋热压 (¥28)","双料滑蛋热狗大腿芝士热压 (¥25)","和风蟹柳滑蛋热压 (¥23)",
+        "香蕉巧克力酱热压 (¥26)","川味低温慢煮鸡胸肉鸡蛋热压 (¥25)","吞拿鱼甜玉米芝士热压 (¥26)",
+        "东北酸白菜肥牛恰巴塔 (¥36)","贵州酸汤肥牛恰巴塔 (¥36)","墨西哥肉酱香辣烤鸡恰巴塔 (¥32)",
+        "小红帽三明治 (半个¥36/全份¥68)","农夫三明治 (半个¥36/全份¥68)","帕斯雀沙拉杯 (¥18)",
+        "吞拿鱼玉米粒沙拉杯 (¥18)","凯撒沙拉杯 (¥18)","蟹柳沙拉杯 (¥18)","云雾柠檬气泡水 (¥9.9)",
+        "芭乐气泡水 (¥9.9)","番石榴轻乳茶 (¥12.9)","茉莉轻乳茶 (¥12.9)","生牛乳红茶 (¥12.9)"
+      ]},
+      { name: "山牛将烧肉丼", weight: 2, menu: [
+        "招牌烤肉饭 (小¥24.8/中¥30.8/大¥34.8)","经典烤牛小排饭 (小¥38.8/大¥43.8)",
+        "原切嫩肩酱汁小排双拼饭 (小¥26.8起)","经典烤牛肋条饭 (小¥26.8起)","烤牛上脑小排双拼饭 (小¥26.8起)",
+        "葱烧酱汁小排饭 (小¥26.8起)","原切薄切肥牛饭 (小¥26.8起)","烤牛小排 (¥19.8)","烤牛肋条 (¥19.8)",
+        "薄切肥牛 (¥29.7)","烤牛肉饼 (¥39.6)","烤牛上脑 (¥12.8)","炸牛肉饼 (¥15.8)","炸虾排 (¥10.8)",
+        "炸猪排 (¥15.8)","西兰花 (¥5.8)","温泉蛋 (¥3.8)","每日例汤 (¥3.8)","可尔必思苏打 (¥16.8)",
+        "可尔必思 (¥8.8)","雪碧 (¥6)","可乐 (¥6)"
+      ]},
+      { name: "眺角云南小馆", weight: 2, menu: [
+        "鲜肉玉米馄饨 (小¥18/大¥22)","经典云吞 (小¥20/大¥24)","鲜肉纯肉馄饨 (小¥22/大¥26)",
+        "傣味酸辣馄饨 (¥23)","麻酱干拌馄饨 (¥28)","红油拌面 (¥16)","云南什锦菌汤面/线 (¥26)",
+        "百香果酸汤面/线 (¥28)","麻酱干拌面/线 (¥18)","香酥薄荷排骨 (¥28)","傣味春荷包蛋 (¥24)",
+        "蒜香鸡爪 (¥16)","酥炸菇 (¥16)","包浆豆腐 (¥18)","爽口脆瓜 (¥12)","锅巴土豆 (¥14)",
+        "薄荷凉拌松花蛋 (¥12)","凉拌海带丝 (¥8)","凉拌腐竹 (¥8)","版纳泡鲁达 (¥18)","版纳玫瑰桃胶炖奶 (¥18)",
+        "椰香紫米露 (¥18)","大理玫瑰奶白酒 (¥18)","瑞丽酸角汁 (¥14)"
+      ]},
+      { name: "温暖你的猪", weight: 2, menu: [
+        "玉米粑粑 (¥28起)","牛肉薄酥饼 (¥22)","湖藕慢煨排骨汤 (¥38)","排骨海带汤 (¥39)","猛火土匪猪肝 (¥36)",
+        "酸泼萝卜百叶 (¥48)","老长沙口味鸡 (¥48)","黑猪辣椒炒肉 (¥49)","香辣跳跳蛙 (¥68起)","暖猪小炒黄牛肉 (¥68)",
+        "湘西臭鳜鱼 (¥88起)","脆笋腊肉丁 (¥39)","湘西石门肥肠 (¥68)","剁椒大鱼头 (¥68)","腊排骨 (¥88)",
+        "腊八豆炒蛋 (¥32起)","手掰豆腐煨牛腩 (¥68)","山里蛋香鸡杂 (¥36起)","金钱蛋 (¥32)","小香锅黑猪肉 (¥68)",
+        "擂辣椒皮蛋 (¥26)","酸辣藕尖尖 (¥28)","手撕包菜 (¥29)","炒青西红柿 (¥29起)","土砂锅烧嫩豆苗 (¥36)",
+        "酸辣土豆丝 (¥19)","手切刀豆丝 (¥28)","山里溜丝瓜 (¥32)","蒜香红薯叶 (¥29)","油炸花生米 (¥9)"
+      ]},
+      { name: "小猪牧场·自助小火锅", weight: 1, menu: [
+        "自助小火锅 (¥60/¥70)","原切牛肉","爆汁潮汕牛筋丸","酥炸小黄鱼","肋眼肥牛","辣卤翅根",
+        "手打牛肉滑","原切牛上脑","南美白虾","爆汁小肉肠","鸭肠","小海虾","笔管鱿鱼","各类蔬菜",
+        "芝麻黑豆腐","西瓜","法式可颂蛋挞"
+      ]},
+      { name: "泮老土·打边炉·顺德烧烤", weight: 2, menu: [
+        "花雕醉鸡煲半只 (¥79起)","招牌花雕醉鸡煲 (¥79)","海鲜拼盘 (¥168起)","梅头叉烧饭 (¥88起)",
+        "碟头饭双拼 (¥0)","牛腩面 (¥26)","玫瑰豉油鸡饭 (¥48起)","广式炒饭 (¥38)","玫瑰豉油鸡濑粉 (¥38)",
+        "烤鸭饭 (¥38起)","炭烤牛舌 (¥12)","炭烤猪五花 (¥8)","炭烤大葱鸡腿肉 (¥12)","炭烤凤梨牛肉 (¥12)",
+        "炭烤牛胸口油 (¥12起)","炭烤去壳基围虾 (¥8)","炭烤猪肉肠 (¥10)","牛腱100克 (¥26)","炭烤凤爪 (¥6)",
+        "烧腩仔 (¥68)","烧味双拼 (¥68起)","鹅肠弯弯肠 (¥45)","豉汁炒花甲 (¥35)","沙姜鸡 (¥48)",
+        "炭烤蒜泥茄子 (¥15)","炭烤秋葵 (¥6)","炭烤凤梨片 (¥12)","炭烤韭菜 (¥6)","香菇 (¥26)",
+        "广东菜心 (¥18起)","娃娃菜 (¥22)","西洋菜 (¥29起)","顺德双皮奶 (¥19)","卤猪心管 (¥0起)","凉拌皮蛋 (¥18)"
+      ]},
+      { name: "BANMI·烧", weight: 2, menu: [
+        "招牌丼饭","招牌套餐","现烤鳗鱼系列","寿喜锅","唐扬鸡块 (¥25)","芥末海螺片 (¥18)",
+        "麻辣鲜蛤 (¥16)","海草 (¥12)"
+      ]},
+      { name: "Potato Corner", weight: 1, menu: [
+        "薯薯双人餐 (¥81)","欢聚拼盘分享餐 (¥78)","拼盘双人餐 (¥81)","薯乐随心配双人餐 (¥86)",
+        "香酥鸡肋骨 (¥26起)","虾虾就酱 (¥18)","迷你香骨鸡 (¥26起)","卤辣辣鸭脖 (¥18)","招牌直薯 (¥0起)",
+        "招牌薯条 (¥28起)","迷迭香披萨 (¥18)","芝士鳕鱼条 (¥33起)","三拼小食 (¥38起)","芝士薯球 (¥33起)",
+        "薯格 (¥0起)","饮品 (¥10)","可乐 (¥10)","百香果气泡水 (¥10)","白桃气泡水 (¥10)"
+      ]}
+    ];
+
+    const tier3 = [];
+
+    // 组装全部店铺列表
+    const allShops = [
+      ...tier1.map(s => ({ name: s.name, menu: s.menu, tier: 1, weight: s.weight })),
+      ...tier2.map(s => ({ name: s.name, menu: s.menu, tier: 2, weight: s.weight })),
+      ...tier3.map(s => ({ name: s.name, menu: s.menu, tier: 3, weight: s.weight }))
+    ];
+
+    // ---- 随机推荐逻辑 ----
+    function weightedRandomPick(list) {
+      if (list.length === 0) return null;
+      const totalWeight = list.reduce((sum, item) => sum + item.weight, 0);
+      if (totalWeight <= 0) return null;
+      let rand = Math.random() * totalWeight;
+      for (let item of list) {
+        if (rand < item.weight) return item;
+        rand -= item.weight;
+      }
+      return list[list.length - 1];
+    }
+
+    function weightedRandomSample(list, count) {
+      const pool = list.map(item => ({...item}));
+      const result = [];
+      for (let i = 0; i < count; i++) {
+        const picked = weightedRandomPick(pool);
+        if (!picked) break;
+        result.push(picked);
+        const index = pool.findIndex(p => p.name === picked.name);
+        if (index > -1) pool.splice(index, 1);
+      }
+      return result;
+    }
+
+    function generateRecommendation() {
+      const tier1Valid = allShops.filter(s => s.tier === 1 && s.weight > 0);
+      if (tier1Valid.length === 0) {
+        alert('第一梯队所有店铺权重都为0，请修改代码中至少一家第一梯队的权重！');
+        return [];
+      }
+      const mandatory = weightedRandomPick(tier1Valid);
+      if (!mandatory) return [];
+      const candidatePool = allShops.filter(s => s.name !== mandatory.name && s.weight > 0);
+      const additional = weightedRandomSample(candidatePool, 2);
+      const result = [mandatory, ...additional];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    function renderResults(shops) {
+      const container = document.getElementById('resultContainer');
+      if (!shops || shops.length === 0) {
+        container.innerHTML = '<div class="empty">暂时没有推荐，请检查权重设置</div>';
+        return;
+      }
+      let html = '';
+      shops.forEach(shop => {
+        html += `
+          <div class="card">
+            <div class="shop-header" onclick="this.parentElement.classList.toggle('expanded')">
+              <span class="shop-name">${shop.name}</span>
+              <span class="arrow">▼</span>
+            </div>
+            <div class="menu-panel">
+              <ul class="menu-list">
+                ${shop.menu.map(item => `<li>${item}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    // ---- 全部列表弹出层 ----
+    function renderAllShopList() {
+      const listContainer = document.getElementById('allShopList');
+      let html = '';
+      allShops.forEach(shop => {
+        html += `
+          <div class="all-shop-item">
+            <div class="all-shop-name" onclick="this.parentElement.classList.toggle('expanded')">
+              ${shop.name}
+              <span class="small-arrow">▼</span>
+            </div>
+            <div class="all-menu-panel">
+              <ul class="menu-list">
+                ${shop.menu.map(item => `<li>${item}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      });
+      listContainer.innerHTML = html;
+    }
+
+    const overlay = document.getElementById('overlay');
+    document.getElementById('allListBtn').addEventListener('click', () => {
+      renderAllShopList();
+      overlay.classList.add('show');
+    });
+    document.getElementById('closeOverlayBtn').addEventListener('click', () => {
+      overlay.classList.remove('show');
+    });
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) overlay.classList.remove('show');
+    });
+
+    // 随机按钮
+    document.getElementById('randomBtn').addEventListener('click', () => {
+      const selected = generateRecommendation();
+      renderResults(selected);
+    });
+
+    // 初始加载
+    const initRec = generateRecommendation();
+    renderResults(initRec);
+  </script>
+</body>
+</html>
